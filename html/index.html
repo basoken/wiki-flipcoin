@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>basoken</title>
+<style>
+body {
+font-family: Arial, sans-serif;
+background-color: transparent;
+color: #fff;
+display: flex;
+justify-content: center;
+align-items: center;
+height: 100vh;
+margin: 0;
+display: none;
+}
+.panel {
+background-color:#222;
+border-radius:8px;
+padding:20px;
+width:400px;
+box-shadow:0 0 10px rgba(0,0,0,0.5);
+}
+.header { font-weight:bold; font-size:1.2em; margin-bottom:10px; }
+.coin-options { display:flex; justify-content:space-around; margin-bottom:15px; }
+.coin { cursor:pointer; padding:10px; border:2px solid transparent; border-radius:4px; }
+.coin.selected { border-color:#4CAF50; background-color:#222; }
+.bet-section { margin-bottom:15px; }
+.bet-slider { width:100%; }
+.submit-btn { background-color:#4CAF50; color:white; padding:10px; width:100%; border:none; border-radius:4px; cursor:pointer; }
+.submit-btn:hover { background-color:#45a049; }
+.result { margin-top:15px; font-weight:bold; font-size:1.1em; }
+.overlay {
+position: fixed;
+bottom: 25px;
+left: 50%;
+transform: translateX(-50%);
+background-color:#222;
+padding: 15px 20px;
+border-radius: 10px;
+text-align: center;
+display: none;
+color: #fff;
+min-width: 180px;
+max-width: 200px;
+box-shadow: 0 0 10px rgba(0,0,0,0.5);
+}
+.overlay-content {
+display: flex;
+flex-direction: column;
+align-items: center;
+}
+.overlay img {
+width: 80px;
+margin: 8px auto;
+}
+#flipStatus {
+font-size: 1em;
+font-weight: bold;
+margin-bottom: 6px;
+}
+#winText {
+font-size: 0.95em;
+font-weight: bold;
+margin-top: 6px;
+text-align: center;
+}
+.close-btn {
+margin-top: 8px;
+background-color:#d9534f;
+border:none;
+border-radius:5px;
+padding:6px 14px;
+color:#fff;
+cursor:pointer;
+}
+.close-btn:hover { background-color:#c9302c; }
+.loader {
+transform: translateZ(1px);
+}
+.loader:after {
+content: '$';
+display: inline-block;
+width: 48px;
+height: 48px;
+border-radius: 50%;
+text-align: center;
+line-height: 40px;
+font-size: 32px;
+font-weight: bold;
+background: #FFD700;
+color: #DAA520;
+border: 4px double;
+box-sizing: border-box;
+box-shadow: 2px 2px 2px 1px rgba(0, 0, 0, .1);
+animation: coin-flip 4s cubic-bezier(0, 0.2, 0.8, 1) infinite;
+}
+@keyframes coin-flip {
+0%, 100% {
+animation-timing-function: cubic-bezier(0.5, 0, 1, 0.5);
+}
+0% {
+transform: rotateY(0deg);
+}
+50% {
+transform: rotateY(1800deg);
+animation-timing-function: cubic-bezier(0, 0.5, 0.5, 1);
+}
+100% {
+transform: rotateY(3600deg);
+}
+}
+</style>
+</head>
+<body>
+<div class="panel">
+<div class="header">Bol Şans</div>
+<div style="margin-bottom: 20px;">Para yönü seçin:</div>
+<div class="coin-options">
+<div class="coin" id="coin1" onclick="selectCoin('Yazı')"><img src="yazi.png" alt="Yazı" width="50"/></div>
+<div class="coin" id="coin2" onclick="selectCoin('Tura')"><img src="tura.png" alt="Tura" width="50"/></div>
+</div>
+<div class="bet-section">
+Bahis miktarını seçin (x<span id="multiplier">1.7</span>):
+<input type="range" min="50" max="1000000" value="50" class="bet-slider" id="betRange" oninput="updateBetValue()"/>
+<div>Bahis: <span id="betValue">50</span> ₺</div>
+</div>
+<button class="submit-btn" onclick="playGame()">Oyna</button>
+<div class="result" id="result"></div>
+</div>
+<div id="flipOverlay" class="overlay">
+<div class="overlay-content">
+<div id="flipStatus">
+<span class="loader"></span>
+<p style="margin: 10px 0 0 0; font-size: 0.95em;">Para dönüyor...</p>
+</div>
+<img id="flipResultImage" src="" style="display:none;" />
+<div id="winText"></div>
+<button id="closeFlipBtn" class="close-btn" style="display:none;" onclick="closeFlip()">Kapat</button>
+</div>
+ </div>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+let selectedCoin = null;
+let lastWinAmount = 0;
+let winMultiplier = 1.7;
+let gameInProgress = false;
+let minBet = 50;
+function selectCoin(coin){
+selectedCoin = coin;
+document.querySelectorAll('.coin').forEach(c=>c.classList.remove('selected'));
+document.getElementById(coin==='Yazı'?'coin1':'coin2').classList.add('selected');
+}
+function updateBetValue(){
+const range = document.getElementById('betRange');
+document.getElementById('betValue').innerText = range.value;
+}
+function notify(type,text){
+$.post('https://flipcoin/notify', JSON.stringify({ type, text }));
+}
+function playGame(){
+if(gameInProgress){ notify('error','Lütfen oyun bitmesini bekleyin.'); return; }
+const betAmount = parseInt(document.getElementById('betRange').value);
+if(!selectedCoin || selectedCoin===''){ notify('error','Lütfen para yönü seçin.'); return; }
+gameInProgress = true;
+$.post('https://flipcoin/playGame', JSON.stringify({ coin:selectedCoin, bet:betAmount }));
+ }
+function showFlipOverlay(result,win,amount){
+lastWinAmount = win ? amount : 0;
+const overlay = document.getElementById("flipOverlay");
+const status = document.getElementById("flipStatus");
+const img = document.getElementById("flipResultImage");
+const closeBtn = document.getElementById("closeFlipBtn");
+const winText = document.getElementById("winText");
+overlay.style.display="block";
+status.innerHTML="<span class='loader'></span><p style='margin: 10px 0 0 0; font-size: 0.95em;'>Para dönüyor...</p>";
+img.style.display="none";
+closeBtn.style.display="none";
+winText.innerText="";
+setTimeout(()=>{
+status.innerHTML="";
+img.src = (result==="Yazı") ? "yazi.png" : "tura.png";
+img.style.display="block";
+closeBtn.style.display="block";
+winText.innerText = win ? `Tebrikler! ${amount}₺ kazandınız!` : `Üzgünüz! Kaybettiniz.`;
+},2500);
+ }
+function closeFlip() {
+const overlay = document.getElementById("flipOverlay");
+overlay.style.display = "none";
+gameInProgress = false;
+if(lastWinAmount > 0){
+$.post('https://flipcoin/addWin', JSON.stringify({ amount:lastWinAmount }));
+lastWinAmount = 0;
+}
+$.post('https://flipcoin/closeResult',{});
+ }
+window.addEventListener('message',function(event){
+if(event.data.type==="ui"){
+document.body.style.display = event.data.display ? "flex" : "none";
+if(event.data.multiplier) {
+winMultiplier = event.data.multiplier;
+document.getElementById('multiplier').innerText = winMultiplier;
+}
+if(event.data.minBet) {
+minBet = event.data.minBet;
+const betRange = document.getElementById('betRange');
+betRange.min = minBet;
+betRange.value = minBet;
+document.getElementById('betValue').innerText = minBet;
+}
+if(!event.data.display){
+selectedCoin=null;
+document.querySelectorAll('.coin').forEach(c=>c.classList.remove('selected'));
+document.getElementById('result').innerHTML="";
+document.getElementById('betRange').value=minBet;
+document.getElementById('betValue').innerText=minBet;
+}
+} else if(event.data.type==="showFlip"){
+showFlipOverlay(event.data.result, event.data.win, event.data.amount);
+}
+});
+window.addEventListener('keydown',function(event){
+if(event.key==="Escape") $.post('https://flipcoin/close',{});
+});
+</script>
+</body>
+</html>
