@@ -144,10 +144,10 @@ Bahis miktarını seçin (x<span id="multiplier">1.7</span>):
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
 let selectedCoin = null;
-let lastWinAmount = 0;
-let winMultiplier = 1.7;
+let winMultiplier = 1.5;
 let gameInProgress = false;
 let minBet = 50;
+let maxBet = 1000000;
 function selectCoin(coin){
 selectedCoin = coin;
 document.querySelectorAll('.coin').forEach(c=>c.classList.remove('selected'));
@@ -166,9 +166,9 @@ const betAmount = parseInt(document.getElementById('betRange').value);
 if(!selectedCoin || selectedCoin===''){ notify('error','Lütfen para yönü seçin.'); return; }
 gameInProgress = true;
 $.post('https://flipcoin/playGame', JSON.stringify({ coin:selectedCoin, bet:betAmount }));
+setTimeout(()=>{ gameInProgress = false; }, 5000);
  }
 function showFlipOverlay(result,win,amount){
-lastWinAmount = win ? amount : 0;
 const overlay = document.getElementById("flipOverlay");
 const status = document.getElementById("flipStatus");
 const img = document.getElementById("flipResultImage");
@@ -191,11 +191,6 @@ function closeFlip() {
 const overlay = document.getElementById("flipOverlay");
 overlay.style.display = "none";
 gameInProgress = false;
-if(lastWinAmount > 0){
-$.post('https://flipcoin/addWin', JSON.stringify({ amount:lastWinAmount }));
-lastWinAmount = 0;
-}
-$.post('https://flipcoin/closeResult',{});
  }
 window.addEventListener('message',function(event){
 if(event.data.type==="ui"){
@@ -210,6 +205,11 @@ const betRange = document.getElementById('betRange');
 betRange.min = minBet;
 betRange.value = minBet;
 document.getElementById('betValue').innerText = minBet;
+}
+if(event.data.maxBet) {
+maxBet = event.data.maxBet;
+const betRange = document.getElementById('betRange');
+betRange.max = maxBet;
 }
 if(!event.data.display){
 selectedCoin=null;

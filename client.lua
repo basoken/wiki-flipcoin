@@ -1,14 +1,19 @@
 local QBCore = exports['qb-core']:GetCoreObject()
 local isPanelOpen = false
 local inMarker = false
-local lastWinAmount = 0
 
 local markerData = Config.FlipCoin.Marker
 
-local function SetDisplay(bool)
-    isPanelOpen = bool
-    SetNuiFocus(bool, bool)
-    SendNUIMessage({ type = "ui", display = bool, multiplier = Config.FlipCoin.WinMultiplier, minBet = Config.FlipCoin.MinBet })
+local function SetDisplay(shouldShow)
+    isPanelOpen = shouldShow
+    SetNuiFocus(shouldShow, shouldShow)
+    SendNUIMessage({
+        type = "ui",
+        display = shouldShow,
+        multiplier = Config.FlipCoin.WinMultiplier,
+        minBet = Config.FlipCoin.MinBet,
+        maxBet = Config.FlipCoin.MaxBet
+    })
 end
 
 Citizen.CreateThread(function()
@@ -55,23 +60,12 @@ Citizen.CreateThread(function()
     end
 end)
 
-local PlayerData = {}
-
-RegisterNetEvent('QBCore:Client:OnPlayerLoaded', function()
-    PlayerData = QBCore.Functions.GetPlayerData()
-end)
-
-RegisterNetEvent('QBCore:Client:OnJobUpdate', function(job)
-    PlayerData.job = job
-end)
-
 RegisterNUICallback('close', function(_, cb)
     SetDisplay(false)
     cb('ok')
 end)
 
 RegisterNUICallback('playGame', function(data, cb)
-    local Player = QBCore.Functions.GetPlayerData()
     local bet = tonumber(data.bet)
     local coin = data.coin
     if not coin or coin == "" then
@@ -84,8 +78,8 @@ RegisterNUICallback('playGame', function(data, cb)
         cb(false)
         return
     end
-    if Player.money.cash < bet then
-        QBCore.Functions.Notify('Yeterli paranız yok!', 'error')
+    if bet > Config.FlipCoin.MaxBet then
+        QBCore.Functions.Notify('Bahis miktarı en fazla ' .. Config.FlipCoin.MaxBet .. ' olabilir', 'error')
         cb(false)
         return
     end
@@ -112,7 +106,6 @@ RegisterNetEvent('flipcoin:result', function(data)
     local result = data.result
     local win = data.win
     local amount = data.amount or 0
-    lastWinAmount = win and amount or 0
     SendNUIMessage({
         type = "showFlip",
         result = result,
@@ -121,17 +114,9 @@ RegisterNetEvent('flipcoin:result', function(data)
     })
     Citizen.SetTimeout(3000, function()
         if win then
-            QBCore.Functions.Notify("Tebrikler! " .. amount .. "₺ kazandınız!", "success")
+            QBCore.Functions.Notify("Tebrikler! " .. amount .. "₺ kazandınız! Kazanç hesabınıza eklendi.", "success")
         else
             QBCore.Functions.Notify("Üzgünüz! Kaybettiniz.", "error")
         end
     end)
-end)
-
-RegisterNUICallback('addWin', function(_, cb)
-    if lastWinAmount > 0 then
-        TriggerServerEvent('flipcoin:addWin', lastWinAmount)
-        lastWinAmount = 0
-    end
-    cb('ok')
 end)
